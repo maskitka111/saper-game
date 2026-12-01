@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Сапёр</title>
+<style>
+  :root{
+    --bg:#0f0f0f;
+    --panel:#1b1b1b;
+    --panel-2:#242424;
+    --line:#333;
+    --text:#f5f5f5;
+    --muted:#9a9a9a;
+    --accent:#ff9000;
+    --accent-hi:#ffa733;
+    --closed:#2b2b2b;
+    --closed-hi:#383838;
+    --open:#161616;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+    color:var(--text); background:var(--bg);
+    display:flex; align-items:center; justify-content:center; padding:20px; min-height:100%;
+  }
+  .app{width:100%; max-width:min(96vw, 640px)}
+
+  /* ---------- шапка ---------- */
+  header{display:flex; align-items:center; gap:12px; margin-bottom:14px}
+  .logo{
+    display:flex; align-items:center; gap:0; flex:0 0 auto;
+    font-weight:900; font-size:21px; letter-spacing:-.5px; text-transform:uppercase;
+    background:#000; border-radius:5px; overflow:hidden; line-height:1;
+    box-shadow:0 2px 10px rgba(0,0,0,.6);
+  }
+  .logo .a{color:#fff; padding:8px 9px 8px 11px}
+  .logo .b{background:var(--accent); color:#000; padding:8px 11px 8px 9px}
+  h1{font-size:13px; margin:0; font-weight:600; color:var(--muted); line-height:1.35; text-transform:uppercase; letter-spacing:.6px}
+  h1 b{display:block; color:var(--text); font-size:14px; letter-spacing:.4px}
+
+  .diffs{display:flex; gap:6px; margin-left:auto}
+  .diffs button{
+    border:1px solid var(--line); background:#1f1f1f; color:var(--muted);
+    font:inherit; font-size:11.5px; font-weight:800; padding:7px 11px; border-radius:4px;
+    cursor:pointer; letter-spacing:.3px; transition:.12s;
+  }
+  .diffs button:hover{color:#fff; border-color:#555; background:#2a2a2a}
+  .diffs button[aria-pressed="true"]{
+    background:var(--accent); color:#000; border-color:var(--accent);
+  }
+
+  /* ---------- панель ---------- */
+  .hud{
+    display:flex; align-items:center; gap:8px; padding:9px 10px; margin-bottom:12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:5px;
+  }
+  .stat{
+    display:flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums;
+    font-weight:800; font-size:15px; min-width:72px; color:#fff;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:6px 10px;
+  }
+  .stat span.ic{font-size:12px; opacity:.65}
+  .stat.time{color:var(--accent)}
+  .icobtn{
+    width:38px; height:38px; border-radius:4px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--text); font-size:17px; cursor:pointer;
+    display:grid; place-items:center; transition:.12s;
+  }
+  .icobtn:hover{border-color:var(--accent); background:#2f2f2f}
+  .icobtn.off{color:#666}
+  .reset{
+    margin-left:auto; width:40px; height:40px; font-size:20px;
+    border:1px solid var(--accent); background:var(--accent); color:#000;
+  }
+  .reset:hover{background:var(--accent-hi); border-color:var(--accent-hi)}
+
+  /* ---------- поле ---------- */
+  .board-wrap{
+    background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:8px;
+    overflow:auto;
+  }
+  #board{display:grid; gap:2px; margin:auto; touch-action:manipulation}
+  .cell{
+    width:var(--cs,34px); height:var(--cs,34px); border:0; padding:0; border-radius:2px;
+    background:linear-gradient(160deg,var(--closed-hi),var(--closed));
+    font:inherit; font-weight:800; font-size:calc(var(--cs,34px) * .48); line-height:1;
+    color:#fff; cursor:pointer; display:grid; place-items:center; user-select:none;
+    transition:background .1s, transform .07s;
+  }
+  .cell:hover:not(.open){background:#454545}
+  .cell:active:not(.open){transform:scale(.95)}
+  .cell.open{background:var(--open); box-shadow:inset 0 0 0 1px #262626; cursor:default}
+  .cell.flag{font-size:calc(var(--cs,34px) * .45)}
+  .cell.mine{background:#2a1a10; box-shadow:inset 0 0 0 1px #55331a}
+  .cell.boom{background:var(--accent); color:#000; animation:boom .35s}
+  @keyframes boom{0%{transform:scale(1.3)}100%{transform:scale(1)}}
+  .cell.wrong{color:#ff6b6b}
+  .n1{color:#5ea8ff}.n2{color:#4cd984}.n3{color:#ff7d7d}
+  .n4{color:#b48cff}.n5{color:#ffc14d}.n6{color:#4fd1d9}
+  .n7{color:#e8e8e8}.n8{color:#98a3b8}
+
+  footer{margin-top:10px; font-size:11.5px; color:#7d7d7d; text-align:center; line-height:1.6}
+  kbd{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:3px;
+    padding:1px 5px; font-family:inherit; font-size:10.5px; color:#ddd;
+  }
+
+  /* ---------- оверлей приза ---------- */
+  .overlay{
+    position:fixed; inset:0; display:none; place-items:center; padding:16px; z-index:50;
+    background:rgba(0,0,0,.86);
+  }
+  .overlay.show{display:grid; animation:fade .2s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .prize{
+    width:100%; max-width:520px; background:var(--panel); border:1px solid #3a3a3a;
+    border-radius:6px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.85);
+    animation:pop .3s cubic-bezier(.2,1.3,.4,1);
+  }
+  @keyframes pop{from{transform:scale(.94) translateY(10px); opacity:0}to{transform:none; opacity:1}}
+  .prize-top{padding:11px 14px; display:flex; align-items:center; gap:9px;
+    background:#000; border-bottom:2px solid var(--accent)}
+  .prize-top .t{font-size:15px; font-weight:900; letter-spacing:.5px; text-transform:uppercase}
+  .prize-top .t small{display:block; font-size:11px; font-weight:600; color:var(--muted); letter-spacing:.2px; text-transform:none}
+  .prize-top .emoji{font-size:20px}
+  .prize-top .close{margin-left:auto; background:none;border:0;color:#bbb;
+    font-size:19px;cursor:pointer;line-height:1}
+  .prize-img{
+    display:block; width:100%; max-height:60vh; object-fit:contain; background:#0a0a0a;
+    min-height:120px; transition:opacity .2s;
+  }
+  .prize-body{padding:12px 14px 15px; display:flex; gap:8px; flex-wrap:wrap; background:#171717}
+  .prize-body button{
+    font:inherit; font-weight:800; font-size:12.5px; padding:10px 14px; border-radius:4px;
+    border:1px solid var(--line); background:var(--panel-2); color:#fff; cursor:pointer;
+    text-transform:uppercase; letter-spacing:.3px;
+  }
+  .prize-body button.primary{
+    background:var(--accent); border-color:var(--accent); color:#000; flex:1;
+  }
+  .prize-body button.primary:hover{background:var(--accent-hi)}
+  .prize-body button:hover{filter:brightness(1.15)}
+  .drop-hint{font-size:11px; color:#7d7d7d; margin-top:2px; width:100%}
+  .prize.dragover{outline:2px dashed var(--accent); outline-offset:-6px}
+
+  #confetti{position:fixed; inset:0; pointer-events:none; z-index:49}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+
+<audio id="bgm" src="assets/bgm.mp3" loop preload="auto"></audio>
+
+<div class="app">
+  <header>
+    <div class="logo"><span class="a">Сап</span><span class="b">ёр</span></div>
+    <h1><b>побеждай — получай награду</b>мини-игра</h1>
+    <div class="diffs" id="diffs">
+      <button data-lv="easy" aria-pressed="true">9×9</button>
+      <button data-lv="mid" aria-pressed="false">16×16</button>
+      <button data-lv="hard" aria-pressed="false">30×16</button>
+    </div>
+  </header>
+
+  <div class="hud">
+    <div class="stat mines"><span class="ic">🚩</span><span id="mineCount">10</span></div>
+    <div class="stat time"><span class="ic">⏱</span><span id="timer">000</span></div>
+    <button class="icobtn" id="muteBtn" title="Музыка (M)">🔊</button>
+    <button class="icobtn reset" id="reset" title="Заново (R)">🙂</button>
+  </div>
+
+  <div class="board-wrap"><div id="board"></div></div>
+
+  <footer>
+    <kbd>ЛКМ</kbd> открыть · <kbd>ПКМ</kbd> флажок · <kbd>ЛКМ</kbd> по цифре — открыть вокруг<br>
+    Приз — только за победу 🎁 можно перетащить свою картинку/гифку в окно приза
+  </footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="prize" id="prize">
+    <div class="prize-top">
+      <div class="emoji">🏆</div>
+      <div class="t">Победа!<small id="prizeSub">статистика</small></div>
+      <button class="close" id="closePrize" title="Закрыть">✕</button>
+    </div>
+    <img class="prize-img" id="prizeImg" alt="приз">
+    <div class="prize-body">
+      <button class="primary" id="againBtn">Ещё раз</button>
+      <button id="anotherBtn">Другой приз</button>
+      <div class="drop-hint">Перетащи сюда свой файл — он покажется вместо картинки.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const PRIZES = Array.from({length: 20}, (_, i) => `assets/${String(i + 1).padStart(2, "0")}.webp`);
+
+  const LEVELS = {
+    easy: { cols: 9,  rows: 9,  mines: 10 },
+    mid:  { cols: 16, rows: 16, mines: 40 },
+    hard: { cols: 30, rows: 16, mines: 99 },
+  };
+  let level = "easy";
+
+  const boardEl = document.getElementById("board");
+  const mineCountEl = document.getElementById("mineCount");
+  const timerEl = document.getElementById("timer");
+  const resetBtn = document.getElementById("reset");
+  const overlay = document.getElementById("overlay");
+  const prize = document.getElementById("prize");
+  const prizeImg = document.getElementById("prizeImg");
+  const prizeSub = document.getElementById("prizeSub");
+
+  let cols, rows, mineTotal;
+  let cells;        // 1 = мина
+  let flagMap;      // 1 = флажок
+  let flagCount, openedCount, started, over, timerId, seconds;
+
+  /* ---------------- музыка ---------------- */
+  const bgm = document.getElementById("bgm");
+  const muteBtn = document.getElementById("muteBtn");
+  let muted = localStorage.getItem("saper_muted") === "1";
+
+  bgm.volume = 0.35;
+  bgm.loop = true;
+
+  function paintMute() {
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+    muteBtn.classList.toggle("off", muted);
+    bgm.muted = muted;
+    muteBtn.title = muted ? "Включить музыку (M)" : "Выключить музыку (M)";
+  }
+
+  function tryPlay() {
+    if (muted) return;
+    const p = bgm.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem("saper_muted", muted ? "1" : "0");
+    paintMute();
+    if (!muted) tryPlay();
+  });
+
+  // автозапуск: сразу, а если браузер не дал — с первого действия
+  ["pointerdown", "keydown"].forEach(ev =>
+    addEventListener(ev, () => { if (!muted && bgm.paused) tryPlay(); }, { once: false })
+  );
+  paintMute();
+
+  /* ---------------- звук событий ---------------- */
+  let actx = null;
+  function beep(freq, dur = .06, type = "square", gain = .04) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(gain, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch {}
+  }
+
+  /* ---------------- поле ---------------- */
+  function el(i) { return boardEl.children[i]; }
+
+  function clampCellSize(c, r) {
+    const appW = document.querySelector(".app").clientWidth || innerWidth - 70;
+    const avail = Math.min(appW - 18, 760);
+    const byWidth = Math.floor((avail - (c - 1) * 2) / c);
+    const byHeight = Math.floor((innerHeight * 0.62) / r);
+    return Math.max(14, Math.min(34, byWidth, byHeight));
+  }
+
+  function applySize() {
+    const size = clampCellSize(cols, rows);
+    boardEl.style.setProperty("--cs", size + "px");
+    boardEl.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
+  }
+
+  function build() {
+    const cfg = LEVELS[level];
+    cols = cfg.cols; rows = cfg.rows; mineTotal = cfg.mines;
+
+    cells = new Uint8Array(cols * rows);
+    flagMap = new Uint8Array(cols * rows);
+    flagCount = 0; openedCount = 0; started = false; over = false;
+    clearInterval(timerId); seconds = 0; timerEl.textContent = "000";
+
+    boardEl.innerHTML = "";
+    boardEl.style.width = "max-content";
+    applySize();
+
+    for (let i = 0; i < cols * rows; i++) {
+      const b = document.createElement("button");
+      b.className = "cell";
+      b.dataset.i = i;
+      b.type = "button";
+      boardEl.appendChild(b);
+    }
+    mineCountEl.textContent = mineTotal;
+    resetBtn.textContent = "🙂";
+  }
+
+  const idx = (x, y) => y * cols + x;
+  const inBounds = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+
+  function neighbors(i) {
+    const x = i % cols, y = Math.floor(i / cols), out = [];
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        if (inBounds(nx, ny)) out.push(idx(nx, ny));
+      }
+    return out;
+  }
+
+  const countAround = i => neighbors(i).reduce((n, j) => n + cells[j], 0);
+
+  function plantMines(safeIndex) {
+    const safe = new Set([safeIndex, ...neighbors(safeIndex)]);
+    const pool = [];
+    for (let i = 0; i < cols * rows; i++) if (!safe.has(i)) pool.push(i);
+    if (pool.length < mineTotal) {
+      pool.length = 0;
+      for (let i = 0; i < cols * rows; i++) if (i !== safeIndex) pool.push(i);
+    }
+    for (let n = 0; n < mineTotal && pool.length; n++) {
+      const k = (Math.random() * pool.length) | 0;
+      cells[pool[k]] = 1;
+      pool[k] = pool[pool.length - 1];
+      pool.pop();
+    }
+  }
+
+  function openSafe(i) {
+    const c = el(i);
+    c.classList.add("open");
+    openedCount++;
+    const n = countAround(i);
+    if (n) { c.textContent = n; c.classList.add("n" + n); return; }
+    const stack = [i], seen = new Set([i]);
+    while (stack.length) {
+      const cur = stack.pop();
+      for (const j of neighbors(cur)) {
+        if (seen.has(j)) continue;
+        seen.add(j);
+        const cj = el(j);
+        if (cells[j] || cj.classList.contains("flag")) continue;
+        cj.classList.add("open");
+        openedCount++;
+        const nj = countAround(j);
+        if (nj) { cj.textContent = nj; cj.classList.add("n" + nj); }
+        else stack.push(j);
+      }
+    }
+  }
+
+  function leftClick(i) {
+    if (over) return;
+    const c = el(i);
+    if (c.classList.contains("flag")) return;
+    if (!started) { started = true; plantMines(i); startTimer(); }
+    if (c.classList.contains("open")) { chord(i); return; }
+    if (cells[i]) { lose(i); return; }
+    openSafe(i);
+    beep(520, .05, "sine", .03);
+    checkWin();
+  }
+
+  function chord(i) {
+    if (over) return;
+    const n = countAround(i);
+    if (!n) return;
+    const nb = neighbors(i);
+    if (nb.filter(j => el(j).classList.contains("flag")).length !== n) return;
+    for (const j of nb) {
+      if (el(j).classList.contains("flag") || el(j).classList.contains("open")) continue;
+      if (cells[j]) { lose(j); return; }
+      openSafe(j);
+    }
+    beep(600, .05, "sine", .03);
+    checkWin();
+  }
+
+  function toggleFlag(i) {
+    if (over) return;
+    const c = el(i);
+    if (c.classList.contains("open") || c.textContent) return;
+    if (!started) { started = true; plantMines(i); startTimer(); }
+    if (c.classList.contains("flag")) {
+      c.classList.remove("flag"); c.textContent = "";
+      flagMap[i] = 0; flagCount--;
+    } else {
+      if (flagCount >= mineTotal) return;
+      c.classList.add("flag"); c.textContent = "🚩";
+      flagMap[i] = 1; flagCount++;
+    }
+    mineCountEl.textContent = Math.max(0, mineTotal - flagCount);
+    beep(300, .05, "triangle", .03);
+  }
+
+  function startTimer() {
+    timerId = setInterval(() => {
+      seconds = Math.min(seconds + 1, 999);
+      timerEl.textContent = String(seconds).padStart(3, "0");
+    }, 1000);
+  }
+
+  function checkWin() {
+    if (!over && openedCount >= cols * rows - mineTotal) win();
+  }
+
+  function lose(boomIndex) {
+    over = true; clearInterval(timerId);
+    resetBtn.textContent = "😵";
+    beep(140, .3, "sawtooth", .05);
+    for (let i = 0; i < cols * rows; i++) {
+      const c = el(i);
+      if (cells[i] && !c.classList.contains("flag")) {
+        c.classList.add("open", "mine"); c.textContent = "💣";
+      } else if (!cells[i] && c.classList.contains("flag")) {
+        c.classList.add("wrong"); c.textContent = "✕";
+      }
+    }
+    if (boomIndex != null) {
+      const b = el(boomIndex);
+      b.classList.add("boom"); b.textContent = "💥";
+    }
+  }
+
+  function win() {
+    over = true; clearInterval(timerId);
+    resetBtn.textContent = "😎";
+    for (let i = 0; i < cols * rows; i++) {
+      const c = el(i);
+      if (cells[i] && !c.classList.contains("flag")) {
+        c.classList.add("flag"); c.textContent = "🚩";
+      }
+    }
+    mineCountEl.textContent = "0";
+    beep(660, .1, "sine", .05);
+    setTimeout(() => beep(880, .12, "sine", .05), 110);
+    setTimeout(() => beep(1100, .18, "sine", .05), 240);
+    showPrize();          // приз — ТОЛЬКО отсюда
+  }
+
+  /* ---------------- приз ---------------- */
+  let customUrl = null;
+
+  function paintPrize() {
+    const src = customUrl || PRIZES[(Math.random() * PRIZES.length) | 0];
+    prizeImg.style.opacity = "0";
+    prizeImg.onload = () => { prizeImg.style.opacity = "1"; };
+    prizeImg.src = src;
+    for (let k = 0; k < 3; k++) new Image().src = PRIZES[(Math.random() * PRIZES.length) | 0];
+  }
+
+  function showPrize() {
+    prizeSub.textContent = `${LEVELS[level].cols}×${LEVELS[level].rows} · ${seconds} сек · ${mineTotal} мин`;
+    paintPrize();
+    overlay.classList.add("show");
+    confettiBurst();
+  }
+
+  function hidePrize() { overlay.classList.remove("show"); }
+
+  /* ---------------- конфетти ---------------- */
+  const canvas = document.getElementById("confetti");
+  const ctx = canvas.getContext("2d");
+  let parts = [], raf = 0;
+
+  function sizeCanvas() {
+    canvas.width = innerWidth * devicePixelRatio;
+    canvas.height = innerHeight * devicePixelRatio;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  }
+  addEventListener("resize", sizeCanvas); sizeCanvas();
+
+  const COLORS = ["#ff9000", "#ffb454", "#ffffff", "#ff5c00", "#ffd166"];
+
+  function confettiBurst() {
+    parts = Array.from({ length: 130 }, () => ({
+      x: innerWidth * (0.25 + Math.random() * 0.5),
+      y: innerHeight * (0.28 + Math.random() * 0.15),
+      vx: (Math.random() - 0.5) * 8,
+      vy: -Math.random() * 8 - 2,
+      s: 4 + Math.random() * 6,
+      r: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * .3,
+      c: COLORS[(Math.random() * COLORS.length) | 0],
+      life: 110 + Math.random() * 50,
+    }));
+    cancelAnimationFrame(raf);
+    tickConfetti();
+  }
+
+  function tickConfetti() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    let alive = false;
+    for (const p of parts) {
+      if (p.life-- <= 0) continue;
+      alive = true;
+      p.vy += .22; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.globalAlpha = Math.min(1, p.life / 40);
+      ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6);
+      ctx.restore();
+    }
+    if (alive) raf = requestAnimationFrame(tickConfetti);
+    else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  /* ---------------- события поля ---------------- */
+  boardEl.addEventListener("contextmenu", e => {
+    const c = e.target.closest(".cell");
+    if (!c) return;
+    e.preventDefault();
+    toggleFlag(+c.dataset.i);
+  });
+
+  let pressTimer = null, pressed = -1, pressSuppress = false;
+
+  boardEl.addEventListener("pointerdown", e => {
+    const c = e.target.closest(".cell");
+    if (!c || e.pointerType === "mouse") return;
+    pressed = +c.dataset.i;
+    pressTimer = setTimeout(() => {
+      pressSuppress = true;
+      toggleFlag(pressed);
+      if (navigator.vibrate) navigator.vibrate(18);
+    }, 320);
+  });
+  boardEl.addEventListener("pointerup", () => {
+    clearTimeout(pressTimer);
+    if (pressSuppress) setTimeout(() => { pressSuppress = false; }, 500);
+  });
+  boardEl.addEventListener("pointercancel", () => clearTimeout(pressTimer));
+
+  boardEl.addEventListener("click", e => {
+    if (pressSuppress) { pressSuppress = false; return; }
+    const c = e.target.closest(".cell");
+    if (!c) return;
+    leftClick(+c.dataset.i);
+  });
+
+  boardEl.addEventListener("dblclick", e => {
+    const c = e.target.closest(".cell");
+    if (c) chord(+c.dataset.i);
+  });
+
+  /* ---------------- управление ---------------- */
+  function restart() {
+    hidePrize();
+    build();
+  }
+
+  resetBtn.addEventListener("click", restart);
+  document.getElementById("closePrize").addEventListener("click", hidePrize);
+  document.getElementById("againBtn").addEventListener("click", restart);
+  document.getElementById("anotherBtn").addEventListener("click", () => {
+    customUrl = null;
+    paintPrize();
+  });
+
+  document.getElementById("diffs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-lv]");
+    if (!b) return;
+    level = b.dataset.lv;
+    [...e.currentTarget.children].forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    restart();
+  });
+
+  addEventListener("keydown", e => {
+    if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") restart();
+    else if (e.key === "m" || e.key === "M" || e.key === "ь" || e.key === "Ь") muteBtn.click();
+    else if (e.key === "Escape") hidePrize();
+  });
+
+  /* ---------------- свой файл ---------------- */
+  ["dragenter", "dragover"].forEach(t => prize.addEventListener(t, e => {
+    e.preventDefault(); prize.classList.add("dragover");
+  }));
+  ["dragleave", "drop"].forEach(t => prize.addEventListener(t, e => {
+    e.preventDefault(); prize.classList.remove("dragover");
+  }));
+  prize.addEventListener("drop", e => {
+    const f = [...(e.dataTransfer.files || [])].find(x => x.type.startsWith("image/"));
+    if (!f) return;
+    if (customUrl && customUrl.startsWith("blob:")) URL.revokeObjectURL(customUrl);
+    customUrl = URL.createObjectURL(f);
+    prizeImg.style.opacity = "1";
+    prizeImg.src = customUrl;
+  });
+
+  addEventListener("resize", () => { if (cells) applySize(); });
+
+  // отладка
+  window.__dbg = () => ({ cols, rows, mineTotal, over, cells: Array.from(cells), flags: Array.from(flagMap) });
+
+  build();
+  tryPlay();
+})();
+</script>
+</body>
+</html>
